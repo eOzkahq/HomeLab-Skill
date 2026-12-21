@@ -1,0 +1,24 @@
+# HomeLab-Skill
+
+> One-stop AI Agent Skill for Ubuntu Samba + Tailscale NAS storage, POSIX ACL project isolation, cross-OS clickable network drives (Windows, macOS, Linux, Web), purely free cloud GPU bridging (Kaggle, Google Colab, Hugging Face ZeroGPU), and homelab security/backup automation.
+
+## Core Entry
+- [SKILL.md](./SKILL.md): Primary agent instructions, golden rules, and workflow playbooks.
+- [llms-full.txt](./llms-full.txt): Complete self-contained reference for single-shot LLM ingestion.
+- [README.md](./README.md): Human overview, architecture diagram, and installation instructions.
+
+## References
+- [01-storage-and-acls.md](./references/01-storage-and-acls.md): Ubuntu directory hierarchy, Samba config, POSIX ACLs, and `setfacl -R -b` project isolation fix.
+- [02-cross-os-drive-mounting.md](./references/02-cross-os-drive-mounting.md): Windows (`wsdd2`, `cmdkey`, `net use`), macOS (`avahi-daemon`, `vfs_fruit`, Finder Keychain/Login Items), Linux (`systemd` automount), and `Filebrowser` + `Tailscale Serve`.
+- [03-free-gpu-and-tailscale-bridge.md](./references/03-free-gpu-and-tailscale-bridge.md): Purely free no-credit-card GPU comparison (Kaggle, Colab, ZeroGPU) and Tailscale userspace networking (`--tun=userspace-networking`, SOCKS5, `rsync`).
+- [04-homelab-automation-security.md](./references/04-homelab-automation-security.md): Tailscale-only UFW firewall, Tailscale SSH, separated file/PostgreSQL backups, secrets hygiene, and health checks.
+
+## Scripts & Examples
+- [setup-nas-node.sh](./scripts/setup-nas-node.sh): Idempotent Ubuntu NAS + discovery provisioning.
+- [create-project.sh](./scripts/create-project.sh): Isolated project folder + group + stripped ACL provisioning.
+- [add-smb-user.sh](./scripts/add-smb-user.sh): Non-sudo Samba user onboarding.
+- [homelab-healthcheck.sh](./scripts/homelab-healthcheck.sh): Service, port, disk, and ACL isolation audit.
+- [mount-windows.ps1](./scripts/mount-windows.ps1): Persistent Windows `Z:` drive mapper.
+- [mount-macos.sh](./scripts/mount-macos.sh): macOS Finder SMB mounter.
+- [smb.conf.example](./examples/smb.conf.example): Annotated `smb.conf` with `vfs_fruit`.
+- [colab-kaggle-tailscale-gpu.ipynb](./examples/colab-kaggle-tailscale-gpu.ipynb): Ready-to-run Kaggle/Colab Tailscale + GPU bridge notebook.

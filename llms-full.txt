@@ -1,0 +1,306 @@
+# HomeLab-Skill (Full Reference)
+
+HomeLab-Skill is a practical guide and script collection for running an Ubuntu Samba and Tailscale file server, mounting it as a clickable drive on Windows, macOS, and Linux, isolating project folders with POSIX ACLs, and connecting free cloud GPUs (Kaggle, Google Colab, Hugging Face ZeroGPU) back to your private storage.
+
+Everything here assumes zero public internet exposure. Samba stays behind Tailscale, users get individual non-sudo accounts, and project folders stay isolated from general company folders.
+
+---
+
+## 1. Storage Layout and POSIX ACL Isolation
+
+Most Samba setups break in one of two ways when you add restricted project folders under a shared company directory:
+
+1. Setting `force group = team-internal` on the Samba share forces every new file and folder, even inside restricted projects, to belong to `team-internal`. Omit `force group` on the share and let the setgid bit (`2770`) plus default ACLs handle group inheritance per folder.
+2. Setting a default ACL on the parent directory (`setfacl -R -d -m g:team-internal:rwx /srv/shared/org`) causes any new project folder created inside `07-Projects/` to inherit `team-internal` access. Always strip inherited ACLs (`setfacl -R -b`) on restricted project folders before applying the project-specific group ACL.
+
+### Directory Structure
+
+Root path on Ubuntu: `/srv/shared/org` (shared via Samba as `[ORG-SHARED]`).
+
+```text
+/srv/shared/org/
+├── 01-Management/              # Internal (team-internal)
+├── 02-Research-Development/    # Internal (team-internal)
+├── 03-Engineering/             # Internal (team-internal)
+├── 04-Design/                  # Internal (team-internal)
+├── 05-Marketing/               # Internal (team-internal)
+├── 06-Operations/              # Internal (team-internal)
+├── 07-Projects/
+│   ├── 00-Project-Template/    # Template copied for each new project
+│   │   ├── 01-Documentation/
+│   │   ├── 02-Research/
+│   │   ├── 03-Development/
+│   │   ├── 04-Design/
+│   │   ├── 05-Testing/
+│   │   ├── 06-Deliverables/
+│   │   └── 07-Releases/
+│   └── ProjectAlpha/           # Restricted to proj-alpha group only
+├── 08-Shared-Resources/        # Internal (team-internal)
+└── 09-Archives/                # Internal (team-internal)
+```
+
+### Ubuntu Setup Commands
+
+Install required packages:
+
+```bash
+sudo apt update
+sudo apt install -y samba acl tree wsdd2 avahi-daemon libnss-mdns
+```
+
+Create folders and set internal permissions:
+
+```bash
+sudo mkdir -p /srv/shared/org/{01-Management,02-Research-Development,03-Engineering,04-Design,05-Marketing,06-Operations,07-Projects,08-Shared-Resources,09-Archives}
+sudo mkdir -p /srv/shared/org/07-Projects/00-Project-Template/{01-Documentation,02-Research,03-Development,04-Design,05-Testing,06-Deliverables,07-Releases}
+
+sudo groupadd -f team-internal
+sudo usermod -aG team-internal nasadmin
+
+sudo chown -R nasadmin:team-internal /srv/shared/org
+sudo chmod -R 2770 /srv/shared/org
+sudo setfacl -R -m g:team-internal:rwX /srv/shared/org
+sudo setfacl -R -d -m u::rwx,g::rwx,g:team-internal:rwx,m::rwx,o::--- /srv/shared/org
+```
+
+Create an isolated project folder (example: `ProjectAlpha` with group `proj-alpha`):
+
+```bash
+sudo groupadd -f proj-alpha
+sudo usermod -aG proj-alpha nasadmin
+
+sudo cp -r /srv/shared/org/07-Projects/00-Project-Template /srv/shared/org/07-Projects/ProjectAlpha
+sudo setfacl -R -b /srv/shared/org/07-Projects/ProjectAlpha
+sudo chown -R nasadmin:proj-alpha /srv/shared/org/07-Projects/ProjectAlpha
+sudo chmod -R 2770 /srv/shared/org/07-Projects/ProjectAlpha
+sudo setfacl -R -m g:proj-alpha:rwX /srv/shared/org/07-Projects/ProjectAlpha
+sudo setfacl -R -d -m u::rwx,g::rwx,g:proj-alpha:rwx,m::rwx,o::--- /srv/shared/org/07-Projects/ProjectAlpha
+```
+
+Verify that `team-internal` does not appear in `getfacl /srv/shared/org/07-Projects/ProjectAlpha`.
+
+### Onboarding Non-Sudo Team Members
+
+Give each person their own Linux and Samba account with no SSH shell and no sudo rights:
+
+```bash
+sudo adduser --disabled-password --gecos "" --shell /usr/sbin/nologin member1
+sudo usermod -aG team-internal member1
+sudo smbpasswd -a member1
+sudo smbpasswd -e member1
+```
+
+Then share the node with their Tailscale account from the Tailscale Admin Console.
+
+---
+
+## 2. Samba Config and Cross-OS Clickable Drives
+
+### Server-Side Samba (`/etc/samba/smb.conf`)
+
+Add `vfs_fruit` and `streams_xattr` in `[global]` so macOS Finder stays fast and does not litter `._*` AppleDouble files. Keep `multicast dns register = No` so `avahi-daemon` handles mDNS cleanly without port 5353 conflicts.
+
+```ini
+[global]
+   workgroup = WORKGROUP
+   server string = NAS-NODE Storage Hub
+   security = user
+   map to guest = Bad User
+
+   min protocol = SMB2
+   ea support = yes
+   multicast dns register = No
+   vfs objects = fruit streams_xattr
+   fruit:metadata = stream
+   fruit:model = MacSamba
+   fruit:veto_appledouble = no
+   fruit:nfs_aces = no
+   fruit:wipe_intentionally_left_blank_rfork = yes
+   fruit:delete_empty_adfiles = yes
+   fruit:posix_rename = yes
+
+[ORG-SHARED]
+   comment = Internal Team Storage
+   path = /srv/shared
+   browseable = yes
+   read only = no
+   guest ok = no
+   valid users = @team-internal
+   create mask = 0660
+   directory mask = 2770
+   inherit permissions = yes
+```
+
+Note: Do not put `vfs objects` inside `[ORG-SHARED]` unless you repeat `fruit streams_xattr`, because share-level `vfs objects` replaces the global setting.
+
+Validate and restart:
+
+```bash
+sudo testparm -s && sudo systemctl restart smbd
+```
+
+### Avahi Service for macOS and Linux (`/etc/avahi/services/smb.service`)
+
+```xml
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<service-group>
+    <name replace-wildcards="yes">%h</name>
+    <service>
+        <type>_smb._tcp</type>
+        <port>445</port>
+    </service>
+    <service>
+        <type>_device-info._tcp</type>
+        <port>0</port>
+        <txt-record>model=Xserve</txt-record>
+    </service>
+</service-group>
+```
+
+Enable discovery daemons:
+
+```bash
+sudo systemctl enable --now wsdd2 avahi-daemon
+sudo systemctl restart avahi-daemon
+```
+
+### Mounting on Windows 10/11 (Persistent Z: Drive)
+
+Run in PowerShell once Tailscale is connected (example Tailscale IP `100.64.0.10`):
+
+```powershell
+cmdkey /add:100.64.0.10 /user:member1 /pass:<samba_password>
+net use Z: \\100.64.0.10\ORG-SHARED /persistent:yes
+```
+
+The drive shows up under This PC as `ORG-SHARED (Z:)`. If permissions change after adding a user to a new group, reset the SMB session:
+
+```powershell
+net use Z: /delete /y
+net use Z: \\100.64.0.10\ORG-SHARED /persistent:yes
+```
+
+### Mounting on macOS (Finder Sidebar and Auto-Mount)
+
+1. Open Finder and press `Cmd + K`.
+2. Connect to `smb://100.64.0.10/ORG-SHARED` (or `smb://nas-node/ORG-SHARED` with MagicDNS enabled).
+3. Enter your Samba credentials and check "Remember this password in my keychain".
+4. In Finder Settings (General and Sidebar), enable "Connected servers" so the drive appears on the Desktop and in the sidebar.
+5. In System Settings > General > Login Items, drag the mounted `ORG-SHARED` volume into "Open at Login".
+
+CLI mount alternative:
+
+```bash
+osascript -e 'mount volume "smb://100.64.0.10/ORG-SHARED"'
+```
+
+### Mounting on Linux Desktop (systemd Automount)
+
+Install `cifs-utils`, create `/root/.smbcredentials` (`chmod 600`) with `username=` and `password=`, and add to `/etc/fstab`:
+
+```text
+//100.64.0.10/ORG-SHARED /mnt/homelab cifs credentials=/root/.smbcredentials,uid=1000,gid=1000,iocharset=utf8,x-systemd.automount,_netdev,noauto 0 0
+```
+
+Then run `sudo mkdir -p /mnt/homelab && sudo systemctl daemon-reload && sudo mount -a`.
+
+### Browser Access (Filebrowser + Tailscale Serve)
+
+For phones, tablets, or Chromebooks, run Filebrowser bound strictly to localhost and proxy it over your Tailnet with Tailscale Serve:
+
+```bash
+docker run -d --name filebrowser --restart unless-stopped \
+  -p 127.0.0.1:8080:80 \
+  -v /srv/shared/org:/srv \
+  -v /opt/filebrowser/filebrowser.db:/database/filebrowser.db \
+  filebrowser/filebrowser:latest
+
+sudo tailscale serve --bg --https=8443 http://127.0.0.1:8080
+```
+
+---
+
+## 3. Purely Free Online GPUs and Tailscale Bridge
+
+### Free GPU Tiers (No Credit Card Required)
+
+1. Kaggle Notebooks: Dual NVIDIA T4 (2x 16 GB VRAM) or P100, around 30 GPU hours per week, 12-hour max session. Requires phone verification, no credit card. Best option for real training runs.
+2. Google Colab (Free Tier): NVIDIA T4 (16 GB VRAM, dynamic availability), dynamic usage caps, 90-minute idle disconnect, 12-hour max session. Requires only a Google account. Best for quick tests and prototyping.
+3. Hugging Face ZeroGPU: Time-sliced high-VRAM GPUs throttled to a few minutes per day. Requires only an HF account. Best for hosting small Gradio inference demos.
+
+Watch out for platforms with catches: Lightning AI permanent free tier is CPU-only, Modal usually requires a credit card for free credits, Paperspace free tier is severely limited (older 8 GB Quadro M4000), and AWS SageMaker Studio Lab is closed to new sign-ups.
+
+### Connecting Colab or Kaggle to Your Homelab
+
+Cloud notebooks run inside restricted containers without `/dev/net/tun` or kernel CIFS mount support. Run `tailscaled` in userspace networking mode with a local SOCKS5 proxy (`localhost:1055`) and an ephemeral Tailscale auth key stored in Colab Secrets or Kaggle Secrets:
+
+```python
+!curl -fsSL https://tailscale.com/install.sh | sh
+!apt-get install -y -qq netcat-openbsd rsync
+
+import subprocess, time
+subprocess.run(["pkill", "-f", "tailscaled"])
+subprocess.Popen([
+    "tailscaled",
+    "--tun=userspace-networking",
+    "--socks5-server=localhost:1055",
+    "--state=mem:"
+], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(3)
+
+!tailscale up --auth-key="$TS_AUTHKEY" --hostname=cloud-gpu-node
+!tailscale ip -4
+```
+
+Sync datasets and trained checkpoints over the SOCKS5 proxy using `rsync`:
+
+```bash
+# Pull dataset from NAS
+rsync -avz --progress \
+  -e "ssh -o StrictHostKeyChecking=no -o ProxyCommand='nc -X 5 -x 127.0.0.1:1055 %h %p'" \
+  nasadmin@100.64.0.10:/srv/shared/org/07-Projects/ProjectAlpha/02-Research/ ./dataset/
+
+# Push outputs back to NAS
+rsync -avz --progress \
+  -e "ssh -o StrictHostKeyChecking=no -o ProxyCommand='nc -X 5 -x 127.0.0.1:1055 %h %p'" \
+  ./outputs/ nasadmin@100.64.0.10:/srv/shared/org/07-Projects/ProjectAlpha/06-Deliverables/
+```
+
+You can also run Ollama, vLLM, ComfyUI, or FastAPI inside the notebook and call it directly from your laptop or NAS using the notebook's Tailscale IP (`http://100.x.y.z:8000`) with WireGuard encryption and no public `ngrok` links.
+
+---
+
+## 4. Security, Backups and Health Checks
+
+### Tailscale-Only Firewall (UFW) and Tailscale SSH
+
+```bash
+sudo ufw allow 41641/udp
+sudo ufw allow in on tailscale0 to any port 445 proto tcp
+sudo ufw allow in on tailscale0 to any port 22 proto tcp
+sudo ufw enable
+sudo tailscale up --ssh
+```
+
+### Separated Backups (Files + PostgreSQL)
+
+Keep file backups separate from database dumps:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+BACKUP_ROOT="/var/backups/homelab"
+DATE="$(date +%F)"
+mkdir -p "$BACKUP_ROOT/pg" "$BACKUP_ROOT/files"
+
+sudo -u postgres pg_dumpall | gzip > "$BACKUP_ROOT/pg/pg_all_${DATE}.sql.gz"
+find "$BACKUP_ROOT/pg" -type f -mtime +14 -delete
+rsync -a --delete /srv/shared/org/ "$BACKUP_ROOT/files/org/"
+```
+
+For encrypted offsite snapshots, use `restic`: `restic -r sftp:backup-node:/backups/homelab backup /srv/shared/org`.
+
+### Secrets Hygiene and Health Checks
+
+Never commit Tailscale auth keys, Samba passwords, or `.env` files to Git. Scan repositories with `trufflehog filesystem . --only-verified` before pushing, and run `scripts/homelab-healthcheck.sh` regularly to verify `smbd`, `tailscaled`, `wsdd2`, `avahi-daemon`, `postgresql`, disk space, listening ports, and project ACL isolation.
