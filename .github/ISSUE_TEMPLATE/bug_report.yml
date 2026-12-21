@@ -1,0 +1,35 @@
+name: Bug Report
+description: Report a bug in a script, Samba config, or documentation.
+title: "[Bug]: "
+labels: ["type:bug", "status:ready"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a bug in HomeLab-Skill. Please do not include real IPs, hostnames, or credentials.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Ubuntu Server
+        - Windows 10/11
+        - macOS
+        - Linux Desktop
+        - Kaggle / Google Colab
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Commands or steps to reproduce the issue.
+      render: bash
+    validations:
+      required: true
