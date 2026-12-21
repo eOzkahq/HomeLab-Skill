@@ -1,5 +1,6 @@
 ## Summary
 <!-- Briefly describe what this PR does and link the related issue (e.g. Closes #123). -->
+<!-- Tip: If you have not commented on the linked issue yet, please leave a quick comment there so a maintainer can assign it to you. -->
 
 ## Changes
 - 
@@ -11,4 +12,4 @@
 - [ ] No private IPs, usernames, or secrets included
 
 ## AI Disclosure
-<!-- If an AI assistant helped prepare this PR, briefly note it here. -->
+<!-- If an AI assistant helped prepare this PR, briefly note it here along with your local verification steps. -->
