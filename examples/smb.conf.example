@@ -1,0 +1,35 @@
+# Annotated /etc/samba/smb.conf for NAS-NODE
+# Merge the [global] directives and [ORG-SHARED] block into your existing /etc/samba/smb.conf.
+# Validate with: sudo testparm -s && sudo systemctl restart smbd
+
+[global]
+   workgroup = WORKGROUP
+   server string = NAS-NODE OrgHub Hub
+   security = user
+   map to guest = Bad User
+
+   # Modern SMB2/SMB3 & macOS Finder performance (vfs_fruit)
+   min protocol = SMB2
+   ea support = yes
+   multicast dns register = No
+   vfs objects = fruit streams_xattr
+   fruit:metadata = stream
+   fruit:model = MacSamba
+   fruit:veto_appledouble = no
+   fruit:nfs_aces = no
+   fruit:wipe_intentionally_left_blank_rfork = yes
+   fruit:delete_empty_adfiles = yes
+   fruit:posix_rename = yes
+
+[ORG-SHARED]
+   comment = OrgHub Internal Storage
+   path = /srv/shared
+   browseable = yes
+   read only = no
+   guest ok = no
+   valid users = @team-internal
+   # IMPORTANT: Do NOT set 'force group = team-internal' here, or it will override
+   # restricted project folder groups (e.g. proj-alpha) under 07-Projects/.
+   create mask = 0660
+   directory mask = 2770
+   inherit permissions = yes
