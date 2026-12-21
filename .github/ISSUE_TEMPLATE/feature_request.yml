@@ -1,0 +1,27 @@
+name: Feature Request
+description: Propose a new script, OS integration, GPU workflow, or security improvement.
+title: "[Feature]: "
+labels: ["type:feature", "status:ready"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context & Motivation
+      description: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Implementation
+      description: Describe the scripts, docs, or workflow changes needed.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: How should this be verified?
+      value: |
+        - [ ] Passes `shellcheck` (if shell script)
+        - [ ] No hardcoded secrets or private infrastructure details

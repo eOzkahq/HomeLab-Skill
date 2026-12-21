@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Q&A and Troubleshooting
+    url: https://github.com/eozkahq/HomeLab-Skill/discussions/categories/q-a
+    about: Ask setup or troubleshooting questions in GitHub Discussions.
