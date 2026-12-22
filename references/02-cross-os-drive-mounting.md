@@ -69,6 +69,16 @@ net use Z: \\100.64.0.10\ORG-SHARED /persistent:yes
   net use Z: \\100.64.0.10\ORG-SHARED /persistent:yes
   ```
 
+**Option B: Interactive One-Liner (No Script)**
+
+If you would rather not save the password first, run this in PowerShell and type the Samba password at the prompt:
+
+```powershell
+net use Z: \\<TAILSCALE_IP>\<SHARE_NAME> /user:<USERNAME> * /persistent:yes
+```
+
+The `*` makes Windows prompt for the password, so it is not typed on the command line or saved in PowerShell history. The drive appears under **Network locations** in **This PC** as `<SHARE_NAME> (\\<TAILSCALE_IP>) (Z:)`.
+
 ---
 
 ## 3. macOS (Clickable Drive in Finder & Auto-Mount)
