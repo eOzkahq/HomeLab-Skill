@@ -32,3 +32,5 @@ jobs:
           done
       - name: Check skill frontmatter and local links
         run: python3 scripts/check-skill.py SKILL.md
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests
