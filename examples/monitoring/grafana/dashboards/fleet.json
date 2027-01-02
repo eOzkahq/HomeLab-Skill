@@ -1,0 +1,16 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "panels": [
+    {"datasource": {"type": "prometheus", "uid": "eoi-prometheus"}, "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}, "id": 1, "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}}, "targets": [{"expr": "count by (instance) (container_last_seen)", "legendFormat": "{{instance}}", "refId": "A"}], "title": "Containers by host", "type": "timeseries"},
+    {"datasource": {"type": "prometheus", "uid": "eoi-prometheus"}, "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}, "id": 2, "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}}, "targets": [{"expr": "100 * sum by (instance) (rate(container_cpu_usage_seconds_total{name!~\"^$\"}[5m]))", "legendFormat": "{{instance}}", "refId": "A"}], "title": "Fleet container CPU usage", "type": "timeseries"}
+  ],
+  "schemaVersion": 40,
+  "tags": ["homelab", "fleet"],
+  "templating": {"list": []},
+  "time": {"from": "now-6h", "to": "now"},
+  "timezone": "browser",
+  "title": "HomeLab Fleet",
+  "uid": "homelab-fleet",
+  "version": 1
+}

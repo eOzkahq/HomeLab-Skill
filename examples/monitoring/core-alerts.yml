@@ -1,0 +1,38 @@
+groups:
+  - name: core-alerts
+    rules:
+      - alert: NodeUnreachable
+        expr: absent(up{job="node"}) or up{job="node"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Node exporter is unreachable
+          description: No healthy Prometheus scrape target with job=node has been seen for 5 minutes.
+
+      - alert: DiskSpaceHigh
+        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) < 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Less than 10% disk space remains
+          description: Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} is over 90% full.
+
+      - alert: MemoryPressure
+        expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) < 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Less than 10% memory remains
+          description: Available memory on {{ $labels.instance }} has stayed below 10% for 5 minutes.
+
+      - alert: BackupStaleOrMissing
+        expr: (time() - backup_last_success_timestamp_seconds > 86400) or absent(backup_last_success_timestamp_seconds)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Backup is stale or its success metric is missing
+          description: No successful backup has been reported in the last 24 hours.

@@ -1,0 +1,16 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "panels": [
+    {"datasource": {"type": "prometheus", "uid": "eoi-prometheus"}, "fieldConfig": {"defaults": {"unit": "percent", "min": 0}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}, "id": 1, "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}}, "targets": [{"expr": "100 * sum by (instance, name) (rate(container_cpu_usage_seconds_total{name!~\"^$\"}[5m]))", "legendFormat": "{{instance}} / {{name}}", "refId": "A"}], "title": "Container CPU by node", "type": "timeseries"},
+    {"datasource": {"type": "prometheus", "uid": "eoi-prometheus"}, "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}, "id": 2, "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}}, "targets": [{"expr": "sum by (instance, name) (container_memory_working_set_bytes{name!~\"^$\"})", "legendFormat": "{{instance}} / {{name}}", "refId": "A"}], "title": "Container memory by node", "type": "timeseries"}
+  ],
+  "schemaVersion": 40,
+  "tags": ["homelab", "node"],
+  "templating": {"list": []},
+  "time": {"from": "now-6h", "to": "now"},
+  "timezone": "browser",
+  "title": "HomeLab Node",
+  "uid": "homelab-node",
+  "version": 1
+}
