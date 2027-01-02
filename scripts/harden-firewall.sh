@@ -4,13 +4,15 @@ set -euo pipefail
 
 LAN_IFACE=""
 DRY_RUN=false
+ALLOW_DOCKER_METRICS=false
 
 usage() {
   cat <<EOF
-Usage: sudo $0 [--lan-iface <iface>] [--dry-run] [-h|--help]
+Usage: sudo $0 [--lan-iface <iface>] [--allow-docker-metrics] [--dry-run] [-h|--help]
 
 Options:
   --lan-iface <iface>  Allow wsdd2 (3702/udp) and Avahi (5353/udp) on the given LAN interface.
+  --allow-docker-metrics  Allow Docker bridge traffic from 172.16.0.0/12 to Node Exporter on TCP 9100.
   --dry-run            Print the UFW commands without applying any changes.
   -h, --help           Show this help message and exit.
 EOF
@@ -38,6 +40,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --dry-run)
       DRY_RUN=true
+      shift
+      ;;
+    --allow-docker-metrics)
+      ALLOW_DOCKER_METRICS=true
       shift
       ;;
     -h|--help)
@@ -104,6 +110,10 @@ run_ufw allow in on tailscale0 to any port 22 proto tcp
 if [[ -n "$LAN_IFACE" ]]; then
   run_ufw allow in on "$LAN_IFACE" to any port 3702 proto udp
   run_ufw allow in on "$LAN_IFACE" to any port 5353 proto udp
+fi
+
+if [[ "$ALLOW_DOCKER_METRICS" == true ]]; then
+  run_ufw allow from 172.16.0.0/12 to any port 9100 proto tcp
 fi
 
 run_ufw --force enable

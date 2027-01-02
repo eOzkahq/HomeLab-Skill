@@ -81,7 +81,24 @@ Run [homelab-healthcheck.sh](../scripts/homelab-healthcheck.sh) manually or via 
 - Disk usage on `/srv/shared` is below 85%.
 - `testparm -s` passes cleanly and `getfacl` on restricted projects does not include `team-internal`.
 
-## 6. Uptime Kuma Monitor Template
+## 6. Docker Networking & Firewall Pitfalls
+
+**UFW and Docker bridge metrics:** UFW can drop traffic from Docker bridge addresses to a host service such as Node Exporter on TCP port 9100. When that access is required, opt in to the narrowly scoped script rule:
+
+```bash
+sudo scripts/harden-firewall.sh --allow-docker-metrics --dry-run
+sudo scripts/harden-firewall.sh --allow-docker-metrics
+```
+
+The flag adds only `ufw allow from 172.16.0.0/12 to any port 9100 proto tcp`. It is disabled by default, and rerunning it is safe because UFW skips an identical existing rule. Docker can install iptables rules that bypass UFW for published container ports; verify the effective firewall path on your distro and use the `DOCKER-USER` chain if needed.
+
+**Container DNS / loopback:** Inside a Compose network, use service names such as `prometheus:9090` and `cadvisor:8080` to reach sibling containers. `127.0.0.1` inside a container refers to that same container, so it cannot reach another service. For example, Grafana should use `http://prometheus:9090` to reach Prometheus. From a container, reach a host service through `host.docker.internal`; on Linux, map it to `host-gateway` in Compose.
+
+**Nested read-only bind mounts:** Do not place a second bind mount beneath a parent bind mount marked `:ro` (for example, mounting `/var/run` read-only at `/host/run` and then mounting `/var/run/docker.sock` at `/host/run/docker.sock`). Docker can fail to initialize that nested mount. Remove the redundant child mount or map the required host paths to separate, non-nested container targets. A read-only mount of `/var/run` does not make the Docker API read-only; access to `/var/run/docker.sock` can still control the daemon.
+
+For the Windows SSH tunnel loopback pitfall and explicit IPv4 fix, see [Cross-OS Drive Mounting](./02-cross-os-drive-mounting.md#6-windows-ssh-tunnel-loopback).
+
+## 7. Uptime Kuma Monitor Template
 
 The recommended way to use these checks is to create them in the Uptime Kuma dashboard. This works across supported Uptime Kuma versions and avoids depending on its deprecated JSON backup workflow:
 

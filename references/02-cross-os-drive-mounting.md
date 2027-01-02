@@ -133,3 +133,15 @@ Give users a private, Google-Drive-style web UI over HTTPS (no SMB port needed, 
    sudo tailscale serve status
    ```
 3. Open the printed `https://<node>.<tailnet>.ts.net:8443` URL from a Tailscale-connected device. Filebrowser is not published on public or LAN interfaces.
+
+---
+
+## 6. Windows SSH Tunnel Loopback
+
+When forwarding a service from a homelab host to Windows, bind the local listener explicitly to IPv4 loopback and open the numeric IPv4 address:
+
+```powershell
+ssh -L 127.0.0.1:3000:127.0.0.1:3000 user@nas-node
+```
+
+Then browse to `http://127.0.0.1:3000`. Avoid `localhost` for this tunnel: Windows may resolve it to IPv6 `::1`, where another process can already be listening, so the browser can reach the wrong service. Explicitly using `127.0.0.1` for both the local bind and browser target keeps the connection on the intended IPv4 loopback listener. The second `127.0.0.1:3000` is resolved on `nas-node`; replace it with the remote service's actual host-side address and port if needed.
